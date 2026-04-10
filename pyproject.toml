@@ -1,0 +1,4 @@
+[tool.basedpyright]
+venvPath = "./.pixi/envs/"
+venv = "default"
+

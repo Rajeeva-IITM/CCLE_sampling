@@ -1,0 +1,18 @@
+[workspace]
+authors = ["Rajeeva-IITM <bt20d204@smail.iitm.ac.in>"]
+channels = ["conda-forge", "https://conda.anaconda.org/gurobi"]
+description = "Add a short description here"
+name = "CCLE_sampling"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+cobra = ">=0.31.1,<0.32"
+polars = ">=1.39.3,<2"
+pyarrow = ">=23.0.1,<24"
+scipy = ">=1.17.1,<2"
+gurobi = { version = ">=13.0.1,<14", channel = "gurobi" }
+rich = ">=14.3.3,<15"
+
