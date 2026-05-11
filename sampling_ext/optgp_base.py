@@ -4,6 +4,7 @@ No dependencies beyond what cobra already requires.
 """
 
 import logging
+import pickle
 from typing import TYPE_CHECKING, Optional
 
 import numpy as np
@@ -25,16 +26,19 @@ logger = logging.getLogger(__name__)
 configuration = Configuration()
 
 
-def _init_fva_worker(model: "Model", fwd_idx, rev_idx, bounds_tol) -> None:
+def _init_fva_worker(model_bytes: bytes, fwd_idx, rev_idx, bounds_tol) -> None:
     """Initialize a warmup worker with its own model copy."""
     global _w_model, _w_fwd_idx, _w_rev_idx, _w_bounds_tol
-    _w_model = model
+    # Configure the default Gurobi environment BEFORE any model is created.
+    # gurobipy.read() (called during unpickling) implicitly creates the
+    # default env; setting Threads first ensures the env starts with Threads=1.
+    try:
+        import gurobipy
+        gurobipy.setParam("Threads", 1)
+    except ImportError:
+        pass
+    _w_model = pickle.loads(model_bytes)
     _w_model.objective = Zero
-    # Pin solver to 1 thread per worker — these LPs are small enough that
-    # multi-threading has no benefit (~0.98x), and it avoids oversubscribing
-    # cores when multiple workers run in parallel.
-    if hasattr(_w_model.solver, "problem"):
-        _w_model.solver.problem.Params.Threads = 1
     _w_fwd_idx = fwd_idx
     _w_rev_idx = rev_idx
     _w_bounds_tol = bounds_tol
@@ -144,10 +148,12 @@ class FastOptGPSampler(OptGPSampler):
 
         all_solutions = []
 
+        model_bytes = pickle.dumps(self.model)
+
         with ProcessPool(
             self.processes,
             initializer=_init_fva_worker,
-            initargs=(self.model, self.fwd_idx, self.rev_idx, self.bounds_tol),
+            initargs=(model_bytes, self.fwd_idx, self.rev_idx, self.bounds_tol),
         ) as pool:
             for result in pool.imap_unordered(
                 _solve_fva_single, tasks, chunksize=chunksize
